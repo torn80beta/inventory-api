@@ -1,0 +1,6 @@
+dist/
+data/
+drizzle/
+package-lock.json
+CLAUDE.md
+docs/agents/
