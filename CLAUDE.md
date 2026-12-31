@@ -12,6 +12,10 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## Finished features
+
+A feature is finished when its spec is archived: the spec's GitHub issue is closed or, for a Markdown spec, all of the feature's tickets are `done`. Learn how a finished feature works from the code, tests, `GLOSSARY.md` and `docs/adr/`. Do not read its spec, which may be out of date, unless the user asks for it.
+
 ## Ticket workflow
 
 After `/implement`, the ticket waits for the user's review. Mark a ticket as done only when the user says the review has passed. Then:
