@@ -4,6 +4,7 @@ import type { Database } from '../db/database.js';
 import { parseInput } from '../errors.js';
 import { currentSessionId, currentWorker } from './authenticate.js';
 import { changePassword } from './change-password.js';
+import { FailedLogins } from './failed-logins.js';
 import { logIn } from './log-in.js';
 import { passwordSchema } from './password.js';
 import { endSession } from './session.js';
@@ -21,10 +22,16 @@ const passwordChangeSchema = z.object({
 
 export function publicAuthRouter(db: Database, jwtSecret: string): Router {
   const router = Router();
+  const failedLogins = new FailedLogins();
 
   router.post('/auth/login', express.json(), async (req, res) => {
     const { username, password } = parseInput(credentialsSchema, req.body);
-    const { session, worker } = await logIn(db, username, password);
+    const { session, worker } = await logIn(
+      db,
+      failedLogins,
+      username,
+      password,
+    );
     res.json({
       token: await signToken(session, jwtSecret),
       expiresAt: session.expiresAt,

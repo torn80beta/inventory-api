@@ -62,6 +62,8 @@ The command also works when an Administrator already exists, and it does not nee
 
 Send the token as `Authorization: Bearer <token>`. It is valid for 24 hours after login, unless its session ends earlier. Without a valid token, every path that is not public returns `401`, including unknown ones.
 
+After 5 consecutive failed logins for a username, logins for it return `429` for 15 minutes, even with the correct password. A successful login resets the counter. Letter case does not matter, and usernames that do not exist are blocked in the same way. Existing sessions keep working. Counters are kept in memory, so restarting the server clears them.
+
 A new password follows the same rules as in [Creating an Administrator](#creating-an-administrator).
 
 Errors have the form `{ "error": { "code": "...", "message": "..." } }`. Codes are stable; messages are in English and can change.
