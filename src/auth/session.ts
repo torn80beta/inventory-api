@@ -48,6 +48,13 @@ export function endSession(db: Database, sessionId: string): void {
   db.delete(sessions).where(eq(sessions.id, sessionId)).run();
 }
 
+export function endAllSessions(
+  db: Pick<Database, 'delete'>,
+  workerId: number,
+): void {
+  db.delete(sessions).where(eq(sessions.workerId, workerId)).run();
+}
+
 /** Ends all of the Worker's sessions except the given one. */
 export function endOtherSessions(
   db: Pick<Database, 'delete'>,

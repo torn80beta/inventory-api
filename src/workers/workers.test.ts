@@ -1,10 +1,10 @@
-import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeEach, expect, test } from 'vitest';
-import { workers } from '../db/schema.js';
 import {
+  deactivateWorker,
   getMe,
   getToken,
+  getWorker,
   listWorkers,
   logIn,
   registerWorker,
@@ -33,10 +33,6 @@ beforeEach(async () => {
   olenaId = olena.id;
   olenaToken = await getToken(api, 'Olena', PASSWORD);
 });
-
-function deactivate(id: number): void {
-  api.db.update(workers).set({ active: false }).where(eq(workers.id, id)).run();
-}
 
 test('a registered Worker is returned and can log in', async () => {
   const response = await registerWorker(api, olenaToken, taras);
@@ -116,7 +112,8 @@ test('a username that is taken in any letter case is rejected', async () => {
 
 test('a username stays taken after its Worker is deactivated', async () => {
   const registered = await registerWorker(api, olenaToken, taras);
-  deactivate((registered.body as { id: number }).id);
+  const { id } = registered.body as { id: number };
+  await deactivateWorker(api, olenaToken, id);
 
   expect((await registerWorker(api, olenaToken, taras)).status).toBe(409);
 });
@@ -125,7 +122,7 @@ test('the list contains all Workers, including deactivated ones', async () => {
   const roles = ['administrator', 'storekeeper'];
   const registered = await registerWorker(api, olenaToken, { ...taras, roles });
   const { id: tarasId } = registered.body as { id: number };
-  deactivate(tarasId);
+  await deactivateWorker(api, olenaToken, tarasId);
 
   const response = await listWorkers(api, olenaToken);
 
@@ -149,13 +146,49 @@ test('the list contains all Workers, including deactivated ones', async () => {
   ]);
 });
 
-test('a Worker who is only a Storekeeper cannot register or list Workers', async () => {
+test('a single Worker is returned, also after deactivation', async () => {
+  const registered = await registerWorker(api, olenaToken, taras);
+  const { id } = registered.body as { id: number };
+  // An exact match, so neither the password nor its hash is in the response.
+  const worker = {
+    id,
+    username: 'Taras',
+    displayName: 'Taras Melnyk',
+    roles: ['storekeeper'],
+    active: true,
+  };
+
+  const response = await getWorker(api, olenaToken, id);
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual(worker);
+
+  await deactivateWorker(api, olenaToken, id);
+  expect((await getWorker(api, olenaToken, id)).body).toEqual({
+    ...worker,
+    active: false,
+  });
+});
+
+test.each(['999', 'abc', '0x1'])(
+  'getting the unknown Worker ID %s is not found',
+  async (id) => {
+    const response = await getWorker(api, olenaToken, id);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({
+      error: { code: 'worker_not_found', message: 'The Worker is not found' },
+    });
+  },
+);
+
+test('a Worker who is only a Storekeeper cannot register, list or get Workers', async () => {
   await registerWorker(api, olenaToken, taras);
   const token = await getToken(api, 'Taras', taras.password);
 
   const responses = [
     await registerWorker(api, token, { ...taras, username: 'Ivan' }),
     await listWorkers(api, token),
+    await getWorker(api, token, olenaId),
   ];
 
   for (const response of responses) {
@@ -172,14 +205,15 @@ test('a Worker who is only a Storekeeper cannot register or list Workers', async
   expect((await getMe(api, token)).status).toBe(200);
 });
 
-test.each(['get', 'post'] as const)(
-  '%s /workers requires a valid token',
-  async (method) => {
-    const response = await request(api.app)[method]('/workers');
+test.each([
+  ['get', '/workers'],
+  ['post', '/workers'],
+  ['get', '/workers/1'],
+] as const)('%s %s requires a valid token', async (method, path) => {
+  const response = await request(api.app)[method](path);
 
-    expect(response.status).toBe(401);
-    expect(response.body).toEqual({
-      error: { code: 'unauthenticated', message: 'A valid token is required' },
-    });
-  },
-);
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({
+    error: { code: 'unauthenticated', message: 'A valid token is required' },
+  });
+});

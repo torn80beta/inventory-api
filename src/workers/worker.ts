@@ -1,6 +1,7 @@
 import { eq, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import { workerRoles, workers } from '../db/schema.js';
+import { ApiError } from '../errors.js';
 import type { Role } from './role.js';
 
 /** A Worker as shown in responses. */
@@ -17,6 +18,10 @@ export function findWorker(
   id: number,
 ): Worker | undefined {
   return selectWorkers(db, eq(workers.id, id)).at(0);
+}
+
+export function workerNotFound(): ApiError {
+  return new ApiError(404, 'worker_not_found', 'The Worker is not found');
 }
 
 /** Lists all Workers, including deactivated ones, in order of registration. */

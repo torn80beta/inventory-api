@@ -2,7 +2,7 @@
 
 Inventory tracking API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-Workers can log in, log out and change their own password. Administrators register and list Workers; the first Administrator is created with a command. There are no endpoints for stock yet.
+Workers can log in, log out and change their own password. Administrators register and list Workers, replace their Roles, reset their passwords, and deactivate or reactivate them; the first Administrator is created with a command. There are no endpoints for stock yet.
 
 ## Getting started
 
@@ -50,21 +50,39 @@ curl http://localhost:3000/auth/me -H 'Authorization: Bearer <token>'
 
 The command also works when an Administrator already exists, and it does not need `JWT_SECRET`. To run the compiled version, which does not need development dependencies, use `node --env-file-if-exists=.env dist/create-administrator.js` after `npm run build`.
 
+### Recovering access
+
+If the only Administrator forgets their password, nobody can reset it through the API. To recover access on the server:
+
+1. Run `npm run admin:create` and create another Administrator with a new username.
+2. Log in as the new Administrator and find the ID of the locked-out one with `GET /workers`.
+3. Set a new password for them with `PUT /workers/:id/password`.
+4. If the new Administrator is no longer needed, deactivate them with `POST /workers/:id/deactivate`.
+
 ## API
 
-| Endpoint             | Access        | Description                                                                                                |
-| -------------------- | ------------- | ---------------------------------------------------------------------------------------------------------- |
-| `GET /health`        | Public        | Reports that the server responds                                                                           |
-| `POST /auth/login`   | Public        | Takes `username` and `password`; returns a token, its expiry and the Worker                                |
-| `GET /auth/me`       | Authenticated | Returns the current Worker                                                                                 |
-| `POST /auth/logout`  | Authenticated | Ends the current session; the Worker's other sessions keep working                                         |
-| `PUT /auth/password` | Authenticated | Takes `currentPassword` and `newPassword`; changes the Worker's own password and ends their other sessions |
-| `POST /workers`      | Administrator | Takes `username`, `displayName`, `password` and `roles`; registers a Worker and returns them               |
-| `GET /workers`       | Administrator | Returns all Workers, including deactivated ones                                                            |
+| Endpoint                       | Access        | Description                                                                                                |
+| ------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET /health`                  | Public        | Reports that the server responds                                                                           |
+| `POST /auth/login`             | Public        | Takes `username` and `password`; returns a token, its expiry and the Worker                                |
+| `GET /auth/me`                 | Authenticated | Returns the current Worker                                                                                 |
+| `POST /auth/logout`            | Authenticated | Ends the current session; the Worker's other sessions keep working                                         |
+| `PUT /auth/password`           | Authenticated | Takes `currentPassword` and `newPassword`; changes the Worker's own password and ends their other sessions |
+| `POST /workers`                | Administrator | Takes `username`, `displayName`, `password` and `roles`; registers a Worker and returns them               |
+| `GET /workers`                 | Administrator | Returns all Workers, including deactivated ones                                                            |
+| `GET /workers/:id`             | Administrator | Returns one Worker, also if they are deactivated                                                           |
+| `PUT /workers/:id/roles`       | Administrator | Takes `roles`; replaces the Worker's Roles and returns the Worker                                          |
+| `PUT /workers/:id/password`    | Administrator | Takes `password`; resets the Worker's password and ends all their sessions                                 |
+| `POST /workers/:id/deactivate` | Administrator | Prevents login, ends all the Worker's sessions and returns the Worker                                      |
+| `POST /workers/:id/activate`   | Administrator | Lets a deactivated Worker log in again and returns the Worker                                              |
 
 Send the token as `Authorization: Bearer <token>`. It is valid for 24 hours after login, unless its session ends earlier. Without a valid token, every path that is not public returns `401`, including unknown ones.
 
 After 5 consecutive failed logins for a username, logins for it return `429` for 15 minutes, even with the correct password. A successful login resets the counter. Letter case does not matter, and usernames that do not exist are blocked in the same way. Existing sessions keep working. Counters are kept in memory, so restarting the server clears them.
+
+Role changes apply from the Worker's next request, without a new login. A deactivated Worker cannot log in, but stays in the list and keeps their username. Reactivating them does not restore their old sessions. A password reset does not lift a block after failed logins.
+
+The shop always keeps at least one active Administrator: deactivating the last one, or removing that Role from them, returns `409` and changes nothing. An unknown Worker ID returns `404`.
 
 Usernames and passwords follow the same rules as in [Creating an Administrator](#creating-an-administrator).
 
@@ -76,10 +94,10 @@ Passwords and tokens are sent as plain text, so use HTTPS on any network you do 
 
 Every Worker has at least one Role and can have several. `roles` is a list of these values:
 
-| Role            | Allows                                   |
-| --------------- | ---------------------------------------- |
-| `administrator` | Registering and listing Workers          |
-| `storekeeper`   | Handling stock; no endpoints need it yet |
+| Role            | Allows                                        |
+| --------------- | --------------------------------------------- |
+| `administrator` | Registering Workers and managing their access |
+| `storekeeper`   | Handling stock; no endpoints need it yet      |
 
 Each Role grants only its own permissions, so an Administrator who also handles stock needs both. An endpoint whose access is a Role returns `403` to Workers without it.
 

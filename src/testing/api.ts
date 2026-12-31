@@ -75,6 +75,48 @@ export function listWorkers(api: TestApi, token: string) {
   return authorize(request(api.app).get('/workers'), token);
 }
 
+export function getWorker(api: TestApi, token: string, id: number | string) {
+  return authorize(request(api.app).get(`/workers/${id}`), token);
+}
+
+export function replaceRoles(
+  api: TestApi,
+  token: string,
+  id: number | string,
+  body: object,
+) {
+  return authorize(request(api.app).put(`/workers/${id}/roles`), token).send(
+    body,
+  );
+}
+
+export function resetPassword(
+  api: TestApi,
+  token: string,
+  id: number | string,
+  body: object,
+) {
+  return authorize(request(api.app).put(`/workers/${id}/password`), token).send(
+    body,
+  );
+}
+
+export function deactivateWorker(
+  api: TestApi,
+  token: string,
+  id: number | string,
+) {
+  return authorize(request(api.app).post(`/workers/${id}/deactivate`), token);
+}
+
+export function activateWorker(
+  api: TestApi,
+  token: string,
+  id: number | string,
+) {
+  return authorize(request(api.app).post(`/workers/${id}/activate`), token);
+}
+
 export function authorize(pending: request.Test, token: string): request.Test {
   return pending.set('Authorization', `Bearer ${token}`);
 }

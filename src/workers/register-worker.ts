@@ -3,7 +3,7 @@ import { hashPassword, passwordSchema } from '../auth/password.js';
 import type { Database } from '../db/database.js';
 import { workerRoles, workers } from '../db/schema.js';
 import { ApiError } from '../errors.js';
-import { ROLES } from './role.js';
+import { rolesSchema } from './role.js';
 import { findWorker, hasUsername, type Worker } from './worker.js';
 
 export const newWorkerSchema = z.object({
@@ -15,10 +15,7 @@ export const newWorkerSchema = z.object({
     ),
   displayName: z.string().trim().min(1, 'must not be empty'),
   password: passwordSchema,
-  roles: z
-    .array(z.enum(ROLES))
-    .min(1, 'must contain at least one Role')
-    .transform((roles) => [...new Set(roles)]),
+  roles: rolesSchema,
 });
 
 export type NewWorker = z.output<typeof newWorkerSchema>;
