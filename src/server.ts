@@ -6,15 +6,18 @@ function start(): void {
   const config = loadConfig(process.env);
   const db = openDatabase(config.databasePath);
 
-  const server = createApp().listen(config.port, (error) => {
-    if (error) {
-      console.error(`Failed to start: ${error.message}`);
-      db.$client.close();
-      process.exitCode = 1;
-      return;
-    }
-    console.log(`Listening on port ${config.port}`);
-  });
+  const server = createApp({ db, jwtSecret: config.jwtSecret }).listen(
+    config.port,
+    (error) => {
+      if (error) {
+        console.error(`Failed to start: ${error.message}`);
+        db.$client.close();
+        process.exitCode = 1;
+        return;
+      }
+      console.log(`Listening on port ${config.port}`);
+    },
+  );
 
   const shutDown = (signal: NodeJS.Signals): void => {
     console.log(`Received ${signal}, shutting down`);

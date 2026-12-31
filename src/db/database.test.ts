@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import BetterSqlite3 from 'better-sqlite3';
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { openDatabase, type Database } from './database.js';
@@ -56,4 +57,25 @@ test('uses write-ahead logging', () => {
   const db = open(join(directory, 'inventory.db'));
 
   expect(db.get(sql`PRAGMA journal_mode`)).toEqual({ journal_mode: 'wal' });
+});
+
+test('applies migrations to a new database and leaves them applied on reopening', () => {
+  const path = join(directory, 'inventory.db');
+  const countWorkers = (db: Database) =>
+    db.get(sql`SELECT count(*) AS count FROM worker`);
+
+  const first = open(path);
+  expect(countWorkers(first)).toEqual({ count: 0 });
+  first.$client.close();
+
+  expect(countWorkers(open(path))).toEqual({ count: 0 });
+});
+
+test('fails to open a database that cannot be migrated', () => {
+  const path = join(directory, 'inventory.db');
+  const client = new BetterSqlite3(path);
+  client.exec('CREATE TABLE worker (unrelated TEXT)');
+  client.close();
+
+  expect(() => open(path)).toThrow(/migrat/i);
 });

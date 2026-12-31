@@ -2,7 +2,7 @@
 
 Inventory tracking API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-The project is currently a skeleton: it has a database connection and a health check, but no tables or business endpoints yet.
+Workers can log in, and Administrators are created with a command. There are no endpoints for stock yet.
 
 ## Getting started
 
@@ -10,6 +10,14 @@ Requires Node.js 22 (22.13 or later) or 24.
 
 ```sh
 npm install
+cp .env.example .env
+node -p "require('node:crypto').randomBytes(32).toString('base64url')"
+```
+
+Set `JWT_SECRET` in `.env` to the generated value, then create the first Administrator and start the server:
+
+```sh
+npm run admin:create
 npm run dev
 ```
 
@@ -22,29 +30,65 @@ curl http://localhost:3000/health
 
 `/health` reports only that the server responds. It does not check the database.
 
+Log in and use the token to see your own details:
+
+```sh
+curl http://localhost:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"olena","password":"your password"}'
+# {"token":"...","expiresAt":"...","worker":{...}}
+
+curl http://localhost:3000/auth/me -H 'Authorization: Bearer <token>'
+```
+
+## Creating an Administrator
+
+`npm run admin:create` asks for a username, display name and password, and creates a Worker with the Administrator Role. The password is not displayed.
+
+- A username is 3 to 32 Latin letters, digits, dots, hyphens or underscores. Letter case does not matter when logging in, and two usernames cannot differ only by case.
+- A password is 8 to 128 characters with at least one Latin letter and one digit.
+
+The command also works when an Administrator already exists, and it does not need `JWT_SECRET`. To run the compiled version, which does not need development dependencies, use `node --env-file-if-exists=.env dist/create-administrator.js` after `npm run build`.
+
+## API
+
+| Endpoint           | Access        | Description                                                                 |
+| ------------------ | ------------- | --------------------------------------------------------------------------- |
+| `GET /health`      | Public        | Reports that the server responds                                            |
+| `POST /auth/login` | Public        | Takes `username` and `password`; returns a token, its expiry and the Worker |
+| `GET /auth/me`     | Authenticated | Returns the current Worker                                                  |
+
+Send the token as `Authorization: Bearer <token>`. It is valid for 24 hours after login. Without a valid token, every path that is not public returns `401`, including unknown ones.
+
+Errors have the form `{ "error": { "code": "...", "message": "..." } }`. Codes are stable; messages are in English and can change.
+
+Passwords and tokens are sent as plain text, so use HTTPS on any network you do not trust.
+
 ## Configuration
 
-Settings come from environment variables. To override the defaults locally, copy `.env.example` to `.env`.
+Settings come from environment variables. For local development, put them in `.env`; `.env.example` is a starting point.
 
-| Variable        | Default               | Description                                                   |
-| --------------- | --------------------- | ------------------------------------------------------------- |
-| `PORT`          | `3000`                | Port the HTTP server listens on                               |
-| `DATABASE_PATH` | `./data/inventory.db` | SQLite database file; created on startup if it does not exist |
+| Variable        | Default               | Description                                                                     |
+| --------------- | --------------------- | ------------------------------------------------------------------------------- |
+| `PORT`          | `3000`                | Port the HTTP server listens on                                                 |
+| `DATABASE_PATH` | `./data/inventory.db` | SQLite database file; created on startup if it does not exist                   |
+| `JWT_SECRET`    | none, required        | Secret that signs tokens, at least 32 characters; changing it logs everyone out |
 
-The server exits with an error if a value is invalid or the database cannot be opened.
+The server exits with an error if a value is invalid or missing, or if the database cannot be opened or migrated. Migrations in `drizzle/` are applied automatically on startup.
 
 ## Commands
 
-| Command               | Description                                             |
-| --------------------- | ------------------------------------------------------- |
-| `npm run dev`         | Run the server and restart it on changes                |
-| `npm run build`       | Compile to `dist/`                                      |
-| `npm start`           | Run the compiled server                                 |
-| `npm test`            | Run the tests                                           |
-| `npm run typecheck`   | Check types                                             |
-| `npm run lint`        | Check code with ESLint and formatting with Prettier     |
-| `npm run format`      | Format files with Prettier                              |
-| `npm run db:generate` | Generate a migration from the tables in the schema file |
+| Command                | Description                                             |
+| ---------------------- | ------------------------------------------------------- |
+| `npm run dev`          | Run the server and restart it on changes                |
+| `npm run build`        | Compile to `dist/`                                      |
+| `npm start`            | Run the compiled server                                 |
+| `npm run admin:create` | Create an Administrator                                 |
+| `npm test`             | Run the tests                                           |
+| `npm run typecheck`    | Check types                                             |
+| `npm run lint`         | Check code with ESLint and formatting with Prettier     |
+| `npm run format`       | Format files with Prettier                              |
+| `npm run db:generate`  | Generate a migration from the tables in the schema file |
 
 ## Notes
 
