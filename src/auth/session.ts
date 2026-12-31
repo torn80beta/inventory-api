@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt, lte } from 'drizzle-orm';
+import { and, eq, gt, lte, ne } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import { sessions } from '../db/schema.js';
 import { findWorker, type Worker } from '../workers/worker.js';
@@ -42,4 +42,19 @@ export function findSessionWorker(
     .get();
   const worker = session && findWorker(db, session.workerId);
   return worker?.active ? worker : undefined;
+}
+
+export function endSession(db: Database, sessionId: string): void {
+  db.delete(sessions).where(eq(sessions.id, sessionId)).run();
+}
+
+/** Ends all of the Worker's sessions except the given one. */
+export function endOtherSessions(
+  db: Pick<Database, 'delete'>,
+  workerId: number,
+  keptSessionId: string,
+): void {
+  db.delete(sessions)
+    .where(and(eq(sessions.workerId, workerId), ne(sessions.id, keptSessionId)))
+    .run();
 }

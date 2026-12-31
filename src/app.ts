@@ -18,7 +18,7 @@ export function createApp({ db, jwtSecret }: AppOptions): Express {
   app.use(publicAuthRouter(db, jwtSecret));
 
   app.use(authenticate(db, jwtSecret));
-  app.use(authRouter);
+  app.use(authRouter(db));
 
   app.use(handleUnknownPath);
   app.use(handleError);

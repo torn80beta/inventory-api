@@ -50,3 +50,16 @@ export function getMe(api: TestApi, token: string) {
     .get('/auth/me')
     .set('Authorization', `Bearer ${token}`);
 }
+
+export function logOut(api: TestApi, token: string) {
+  return request(api.app)
+    .post('/auth/logout')
+    .set('Authorization', `Bearer ${token}`);
+}
+
+export function changePassword(api: TestApi, token: string, body: object) {
+  return request(api.app)
+    .put('/auth/password')
+    .set('Authorization', `Bearer ${token}`)
+    .send(body);
+}

@@ -2,7 +2,7 @@
 
 Inventory tracking API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-Workers can log in, and Administrators are created with a command. There are no endpoints for stock yet.
+Workers can log in, log out and change their own password, and Administrators are created with a command. There are no endpoints for stock yet.
 
 ## Getting started
 
@@ -52,13 +52,17 @@ The command also works when an Administrator already exists, and it does not nee
 
 ## API
 
-| Endpoint           | Access        | Description                                                                 |
-| ------------------ | ------------- | --------------------------------------------------------------------------- |
-| `GET /health`      | Public        | Reports that the server responds                                            |
-| `POST /auth/login` | Public        | Takes `username` and `password`; returns a token, its expiry and the Worker |
-| `GET /auth/me`     | Authenticated | Returns the current Worker                                                  |
+| Endpoint             | Access        | Description                                                                                                |
+| -------------------- | ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET /health`        | Public        | Reports that the server responds                                                                           |
+| `POST /auth/login`   | Public        | Takes `username` and `password`; returns a token, its expiry and the Worker                                |
+| `GET /auth/me`       | Authenticated | Returns the current Worker                                                                                 |
+| `POST /auth/logout`  | Authenticated | Ends the current session; the Worker's other sessions keep working                                         |
+| `PUT /auth/password` | Authenticated | Takes `currentPassword` and `newPassword`; changes the Worker's own password and ends their other sessions |
 
-Send the token as `Authorization: Bearer <token>`. It is valid for 24 hours after login. Without a valid token, every path that is not public returns `401`, including unknown ones.
+Send the token as `Authorization: Bearer <token>`. It is valid for 24 hours after login, unless its session ends earlier. Without a valid token, every path that is not public returns `401`, including unknown ones.
+
+A new password follows the same rules as in [Creating an Administrator](#creating-an-administrator).
 
 Errors have the form `{ "error": { "code": "...", "message": "..." } }`. Codes are stable; messages are in English and can change.
 

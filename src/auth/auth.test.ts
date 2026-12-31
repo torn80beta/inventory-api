@@ -3,12 +3,20 @@ import { SignJWT } from 'jose';
 import request from 'supertest';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { sessions, workerRoles, workers } from '../db/schema.js';
-import { getMe, JWT_SECRET, logIn, useTestApi } from '../testing/api.js';
+import {
+  changePassword,
+  getMe,
+  JWT_SECRET,
+  logIn,
+  logOut,
+  useTestApi,
+} from '../testing/api.js';
 import { createAdministrator } from '../workers/create-administrator.js';
 
 const api = useTestApi();
 
 const PASSWORD = 'correct horse 1';
+const NEW_PASSWORD = 'нова battery staple 2';
 const UNAUTHENTICATED = {
   error: { code: 'unauthenticated', message: 'A valid token is required' },
 };
@@ -223,4 +231,152 @@ test('logging in deletes expired sessions and keeps the others', async () => {
   setTime('2026-03-01T21:00:00Z');
   expect((await getMe(api, expired)).status).toBe(401);
   expect((await getMe(api, current)).status).toBe(200);
+});
+
+test('logging out ends the current session and keeps the others', async () => {
+  const current = await getToken();
+  const other = await getToken();
+
+  const response = await logOut(api, current);
+
+  expect(response.status).toBe(204);
+  const rejected = await getMe(api, current);
+  expect(rejected.status).toBe(401);
+  expect(rejected.body).toEqual(UNAUTHENTICATED);
+  expect((await getMe(api, other)).status).toBe(200);
+});
+
+test('changing the password replaces the old one', async () => {
+  const response = await changePassword(api, await getToken(), {
+    currentPassword: PASSWORD,
+    newPassword: NEW_PASSWORD,
+  });
+
+  expect(response.status).toBe(204);
+  expect((await logIn(api, 'Olena', NEW_PASSWORD)).status).toBe(200);
+  expect((await logIn(api, 'Olena', PASSWORD)).status).toBe(401);
+});
+
+test('changing the password with a wrong current one changes nothing', async () => {
+  const token = await getToken();
+  const other = await getToken();
+
+  const response = await changePassword(api, token, {
+    currentPassword: 'wrong horse 1',
+    newPassword: NEW_PASSWORD,
+  });
+
+  expect(response.status).toBe(400);
+  expect(response.body).toEqual({
+    error: {
+      code: 'wrong_current_password',
+      message: 'The current password is incorrect',
+    },
+  });
+  expect((await getMe(api, other)).status).toBe(200);
+  expect((await logIn(api, 'Olena', PASSWORD)).status).toBe(200);
+  expect((await logIn(api, 'Olena', NEW_PASSWORD)).status).toBe(401);
+});
+
+test.each([
+  { currentPassword: PASSWORD, newPassword: 'short 1' },
+  { currentPassword: PASSWORD, newPassword: `a1${'x'.repeat(127)}` },
+  { currentPassword: PASSWORD, newPassword: 'no digits here' },
+  { currentPassword: PASSWORD, newPassword: 'без латиниці 1' },
+  { currentPassword: PASSWORD },
+  { newPassword: NEW_PASSWORD },
+])('changing the password with the body %j changes nothing', async (body) => {
+  const token = await getToken();
+  const other = await getToken();
+
+  const response = await changePassword(api, token, body);
+
+  expect(response.status).toBe(400);
+  expect(response.body).toMatchObject({ error: { code: 'invalid_input' } });
+  expect((await getMe(api, other)).status).toBe(200);
+  expect((await logIn(api, 'Olena', PASSWORD)).status).toBe(200);
+});
+
+test('changing the password ends all other sessions of the Worker only', async () => {
+  await createAdministrator(api.db, {
+    username: 'Taras',
+    displayName: 'Taras Melnyk',
+    password: PASSWORD,
+  });
+  const taras = (await logIn(api, 'Taras', PASSWORD)).body as { token: string };
+  const current = await getToken();
+  const others = [await getToken(), await getToken()];
+
+  await changePassword(api, current, {
+    currentPassword: PASSWORD,
+    newPassword: NEW_PASSWORD,
+  });
+
+  expect((await getMe(api, current)).status).toBe(200);
+  expect((await getMe(api, taras.token)).status).toBe(200);
+  for (const other of others) {
+    const response = await getMe(api, other);
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual(UNAUTHENTICATED);
+  }
+});
+
+test('only one of two simultaneous password changes succeeds', async () => {
+  const tokens = [await getToken(), await getToken()];
+
+  const responses = await Promise.all(
+    tokens.map((token, index) =>
+      changePassword(api, token, {
+        currentPassword: PASSWORD,
+        newPassword: `${NEW_PASSWORD}${index}`,
+      }),
+    ),
+  );
+
+  // The later one sees that its current password is no longer correct, or that
+  // its session has ended.
+  const succeeded = responses.filter(({ status }) => status === 204);
+  expect(succeeded).toHaveLength(1);
+});
+
+test('a login with the old password does not outlive a password change', async () => {
+  const token = await getToken();
+  let changed = false;
+  const change = changePassword(api, token, {
+    currentPassword: PASSWORD,
+    newPassword: NEW_PASSWORD,
+  }).then((response) => {
+    changed = true;
+    return response;
+  });
+
+  // Keep three logins running until the password is replaced, so that some are
+  // checking the old one at that moment.
+  const oldTokens: string[] = [];
+  const keepLoggingIn = async () => {
+    while (!changed) {
+      const response = await logIn(api, 'Olena', PASSWORD);
+      if (response.status === 200)
+        oldTokens.push((response.body as { token: string }).token);
+    }
+  };
+  await Promise.all([keepLoggingIn(), keepLoggingIn(), keepLoggingIn()]);
+
+  expect((await change).status).toBe(204);
+  for (const oldToken of oldTokens) {
+    expect((await getMe(api, oldToken)).status).toBe(401);
+  }
+});
+
+test.each([
+  ['post', '/auth/logout'],
+  ['put', '/auth/password'],
+] as const)('%s %s requires a valid token', async (method, path) => {
+  const response = await request(api.app)[method](path).send({
+    currentPassword: PASSWORD,
+    newPassword: NEW_PASSWORD,
+  });
+
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual(UNAUTHENTICATED);
 });

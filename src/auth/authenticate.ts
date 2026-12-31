@@ -15,6 +15,7 @@ export function authenticate(db: Database, jwtSecret: string): RequestHandler {
       throw new ApiError(401, 'unauthenticated', 'A valid token is required');
     }
     res.locals.worker = worker;
+    res.locals.sessionId = sessionId;
     next();
   };
 }
@@ -22,4 +23,9 @@ export function authenticate(db: Database, jwtSecret: string): RequestHandler {
 /** The Worker making the request; only for routes behind `authenticate`. */
 export function currentWorker(res: Response): Worker {
   return res.locals.worker as Worker;
+}
+
+/** The session of the request; only for routes behind `authenticate`. */
+export function currentSessionId(res: Response): string {
+  return res.locals.sessionId as string;
 }

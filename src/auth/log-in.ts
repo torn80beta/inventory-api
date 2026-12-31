@@ -10,14 +10,16 @@ export async function logIn(
   username: string,
   password: string,
 ): Promise<{ session: Session; worker: Worker }> {
-  const credentials = db
-    .select({ id: workers.id, passwordHash: workers.passwordHash })
-    .from(workers)
-    .where(hasUsername(username))
-    .get();
+  const credentials = findCredentials(db, username);
   const matches = await verifyPassword(password, credentials?.passwordHash);
+  // The password may have been replaced during the check. A session started with
+  // the old one would escape the change, which ends only existing sessions.
+  const unchanged =
+    findCredentials(db, username)?.passwordHash === credentials?.passwordHash;
   const worker =
-    credentials && matches ? findWorker(db, credentials.id) : undefined;
+    credentials && matches && unchanged
+      ? findWorker(db, credentials.id)
+      : undefined;
   if (!worker?.active) {
     throw new ApiError(
       401,
@@ -26,4 +28,12 @@ export async function logIn(
     );
   }
   return { session: startSession(db, worker.id), worker };
+}
+
+function findCredentials(db: Database, username: string) {
+  return db
+    .select({ id: workers.id, passwordHash: workers.passwordHash })
+    .from(workers)
+    .where(hasUsername(username))
+    .get();
 }
