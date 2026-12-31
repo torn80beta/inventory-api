@@ -2,7 +2,7 @@
 
 Inventory tracking API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-Workers can log in, log out and change their own password, and Administrators are created with a command. There are no endpoints for stock yet.
+Workers can log in, log out and change their own password. Administrators register and list Workers; the first Administrator is created with a command. There are no endpoints for stock yet.
 
 ## Getting started
 
@@ -59,16 +59,29 @@ The command also works when an Administrator already exists, and it does not nee
 | `GET /auth/me`       | Authenticated | Returns the current Worker                                                                                 |
 | `POST /auth/logout`  | Authenticated | Ends the current session; the Worker's other sessions keep working                                         |
 | `PUT /auth/password` | Authenticated | Takes `currentPassword` and `newPassword`; changes the Worker's own password and ends their other sessions |
+| `POST /workers`      | Administrator | Takes `username`, `displayName`, `password` and `roles`; registers a Worker and returns them               |
+| `GET /workers`       | Administrator | Returns all Workers, including deactivated ones                                                            |
 
 Send the token as `Authorization: Bearer <token>`. It is valid for 24 hours after login, unless its session ends earlier. Without a valid token, every path that is not public returns `401`, including unknown ones.
 
 After 5 consecutive failed logins for a username, logins for it return `429` for 15 minutes, even with the correct password. A successful login resets the counter. Letter case does not matter, and usernames that do not exist are blocked in the same way. Existing sessions keep working. Counters are kept in memory, so restarting the server clears them.
 
-A new password follows the same rules as in [Creating an Administrator](#creating-an-administrator).
+Usernames and passwords follow the same rules as in [Creating an Administrator](#creating-an-administrator).
 
 Errors have the form `{ "error": { "code": "...", "message": "..." } }`. Codes are stable; messages are in English and can change.
 
 Passwords and tokens are sent as plain text, so use HTTPS on any network you do not trust.
+
+### Roles
+
+Every Worker has at least one Role and can have several. `roles` is a list of these values:
+
+| Role            | Allows                                   |
+| --------------- | ---------------------------------------- |
+| `administrator` | Registering and listing Workers          |
+| `storekeeper`   | Handling stock; no endpoints need it yet |
+
+Each Role grants only its own permissions, so an Administrator who also handles stock needs both. An endpoint whose access is a Role returns `403` to Workers without it.
 
 ## Configuration
 

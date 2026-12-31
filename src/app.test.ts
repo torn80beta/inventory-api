@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterEach, expect, test, vi } from 'vitest';
-import { logIn, useTestApi } from './testing/api.js';
+import { authorize, getToken, logIn, useTestApi } from './testing/api.js';
 import { createAdministrator } from './workers/create-administrator.js';
 
 const api = useTestApi();
@@ -40,12 +40,9 @@ test('an unknown path with a token returns 404', async () => {
     displayName: 'Olena',
     password: 'correct horse 1',
   });
-  const login = await logIn(api, 'olena', 'correct horse 1');
-  const { token } = login.body as { token: string };
+  const token = await getToken(api, 'olena', 'correct horse 1');
 
-  const response = await request(api.app)
-    .get('/unknown')
-    .set('Authorization', `Bearer ${token}`);
+  const response = await authorize(request(api.app).get('/unknown'), token);
 
   expect(response.status).toBe(404);
   expect(response.body).toEqual({

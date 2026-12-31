@@ -6,6 +6,7 @@ import { sessions, workerRoles, workers } from '../db/schema.js';
 import {
   changePassword,
   getMe,
+  getToken,
   JWT_SECRET,
   logIn,
   logOut,
@@ -40,9 +41,8 @@ function setTime(time: string): void {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(time) });
 }
 
-async function getToken(): Promise<string> {
-  const response = await logIn(api, 'Olena', PASSWORD);
-  return (response.body as { token: string }).token;
+function getOlenaToken(): Promise<string> {
+  return getToken(api, 'Olena', PASSWORD);
 }
 
 function deactivateOlena(): void {
@@ -116,7 +116,7 @@ test('logging in without a body is invalid input', async () => {
 });
 
 test('GET /auth/me returns the current Worker', async () => {
-  const response = await getMe(api, await getToken());
+  const response = await getMe(api, await getOlenaToken());
 
   expect(response.status).toBe(200);
   expect(response.body).toEqual({
@@ -129,7 +129,7 @@ test('GET /auth/me returns the current Worker', async () => {
 });
 
 test('a Role given after login applies from the next request', async () => {
-  const token = await getToken();
+  const token = await getOlenaToken();
   api.db
     .insert(workerRoles)
     .values({ workerId: olenaId, role: 'storekeeper' })
@@ -158,7 +158,7 @@ test.each([
 });
 
 test('a token signed with another secret is not accepted', async () => {
-  const token = await getToken();
+  const token = await getOlenaToken();
   const [, payload] = token.split('.');
   const claims = JSON.parse(
     Buffer.from(payload, 'base64url').toString(),
@@ -178,7 +178,7 @@ test('a token signed with another secret is not accepted', async () => {
 });
 
 test('a token whose session no longer exists is not accepted', async () => {
-  const token = await getToken();
+  const token = await getOlenaToken();
   api.db.delete(sessions).run();
 
   const response = await getMe(api, token);
@@ -188,7 +188,7 @@ test('a token whose session no longer exists is not accepted', async () => {
 });
 
 test('a token of a deactivated Worker is not accepted', async () => {
-  const token = await getToken();
+  const token = await getOlenaToken();
   deactivateOlena();
 
   const response = await getMe(api, token);
@@ -199,7 +199,7 @@ test('a token of a deactivated Worker is not accepted', async () => {
 
 test('a session ends 24 hours after login even when it is used', async () => {
   setTime('2026-03-01T08:00:00Z');
-  const token = await getToken();
+  const token = await getOlenaToken();
 
   setTime('2026-03-02T07:59:59Z');
   expect((await getMe(api, token)).status).toBe(200);
@@ -211,8 +211,8 @@ test('a session ends 24 hours after login even when it is used', async () => {
 });
 
 test('several sessions of one Worker work at the same time', async () => {
-  const first = await getToken();
-  const second = await getToken();
+  const first = await getOlenaToken();
+  const second = await getOlenaToken();
 
   expect((await getMe(api, first)).status).toBe(200);
   expect((await getMe(api, second)).status).toBe(200);
@@ -220,11 +220,11 @@ test('several sessions of one Worker work at the same time', async () => {
 
 test('logging in deletes expired sessions and keeps the others', async () => {
   setTime('2026-03-01T08:00:00Z');
-  const expired = await getToken();
+  const expired = await getOlenaToken();
   setTime('2026-03-01T20:00:00Z');
-  const current = await getToken();
+  const current = await getOlenaToken();
   setTime('2026-03-02T09:00:00Z');
-  await getToken();
+  await getOlenaToken();
 
   // Turning the clock back makes the expired token valid again, so only a
   // deleted session can make the API reject it.
@@ -234,8 +234,8 @@ test('logging in deletes expired sessions and keeps the others', async () => {
 });
 
 test('logging out ends the current session and keeps the others', async () => {
-  const current = await getToken();
-  const other = await getToken();
+  const current = await getOlenaToken();
+  const other = await getOlenaToken();
 
   const response = await logOut(api, current);
 
@@ -247,7 +247,7 @@ test('logging out ends the current session and keeps the others', async () => {
 });
 
 test('changing the password replaces the old one', async () => {
-  const response = await changePassword(api, await getToken(), {
+  const response = await changePassword(api, await getOlenaToken(), {
     currentPassword: PASSWORD,
     newPassword: NEW_PASSWORD,
   });
@@ -258,8 +258,8 @@ test('changing the password replaces the old one', async () => {
 });
 
 test('changing the password with a wrong current one changes nothing', async () => {
-  const token = await getToken();
-  const other = await getToken();
+  const token = await getOlenaToken();
+  const other = await getOlenaToken();
 
   const response = await changePassword(api, token, {
     currentPassword: 'wrong horse 1',
@@ -286,8 +286,8 @@ test.each([
   { currentPassword: PASSWORD },
   { newPassword: NEW_PASSWORD },
 ])('changing the password with the body %j changes nothing', async (body) => {
-  const token = await getToken();
-  const other = await getToken();
+  const token = await getOlenaToken();
+  const other = await getOlenaToken();
 
   const response = await changePassword(api, token, body);
 
@@ -303,9 +303,9 @@ test('changing the password ends all other sessions of the Worker only', async (
     displayName: 'Taras Melnyk',
     password: PASSWORD,
   });
-  const taras = (await logIn(api, 'Taras', PASSWORD)).body as { token: string };
-  const current = await getToken();
-  const others = [await getToken(), await getToken()];
+  const taras = await getToken(api, 'Taras', PASSWORD);
+  const current = await getOlenaToken();
+  const others = [await getOlenaToken(), await getOlenaToken()];
 
   await changePassword(api, current, {
     currentPassword: PASSWORD,
@@ -313,7 +313,7 @@ test('changing the password ends all other sessions of the Worker only', async (
   });
 
   expect((await getMe(api, current)).status).toBe(200);
-  expect((await getMe(api, taras.token)).status).toBe(200);
+  expect((await getMe(api, taras)).status).toBe(200);
   for (const other of others) {
     const response = await getMe(api, other);
     expect(response.status).toBe(401);
@@ -322,7 +322,7 @@ test('changing the password ends all other sessions of the Worker only', async (
 });
 
 test('only one of two simultaneous password changes succeeds', async () => {
-  const tokens = [await getToken(), await getToken()];
+  const tokens = [await getOlenaToken(), await getOlenaToken()];
 
   const responses = await Promise.all(
     tokens.map((token, index) =>
@@ -340,7 +340,7 @@ test('only one of two simultaneous password changes succeeds', async () => {
 });
 
 test('a login with the old password does not outlive a password change', async () => {
-  const token = await getToken();
+  const token = await getOlenaToken();
   let changed = false;
   const change = changePassword(api, token, {
     currentPassword: PASSWORD,

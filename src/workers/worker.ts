@@ -12,27 +12,44 @@ export interface Worker {
   active: boolean;
 }
 
-export function findWorker(db: Database, id: number): Worker | undefined {
-  const row = db
+export function findWorker(
+  db: Pick<Database, 'select'>,
+  id: number,
+): Worker | undefined {
+  return selectWorkers(db, eq(workers.id, id)).at(0);
+}
+
+/** Lists all Workers, including deactivated ones, in order of registration. */
+export function listWorkers(db: Database): Worker[] {
+  return selectWorkers(db);
+}
+
+function selectWorkers(
+  db: Pick<Database, 'select'>,
+  condition?: SQL,
+): Worker[] {
+  const rows = db
     .select({
       id: workers.id,
       username: workers.username,
       displayName: workers.displayName,
       active: workers.active,
+      role: workerRoles.role,
     })
     .from(workers)
-    .where(eq(workers.id, id))
-    .get();
-  if (!row) return undefined;
+    .leftJoin(workerRoles, eq(workerRoles.workerId, workers.id))
+    .where(condition)
+    .orderBy(workers.id, workerRoles.role)
+    .all();
 
-  const roles = db
-    .select({ role: workerRoles.role })
-    .from(workerRoles)
-    .where(eq(workerRoles.workerId, id))
-    .orderBy(workerRoles.role)
-    .all()
-    .map(({ role }) => role);
-  return { ...row, roles };
+  // There is one row for each Role of a Worker.
+  const found = new Map<number, Worker>();
+  for (const { role, ...details } of rows) {
+    const worker = found.get(details.id) ?? { ...details, roles: [] };
+    if (role) worker.roles.push(role);
+    found.set(worker.id, worker);
+  }
+  return [...found.values()];
 }
 
 /** Matches a username regardless of letter case, using its unique index. */

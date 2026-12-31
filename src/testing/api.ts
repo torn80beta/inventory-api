@@ -45,21 +45,36 @@ export function logIn(api: TestApi, username: string, password: string) {
   return request(api.app).post('/auth/login').send({ username, password });
 }
 
+/** Logs in and returns the token of the new session. */
+export async function getToken(
+  api: TestApi,
+  username: string,
+  password: string,
+): Promise<string> {
+  const response = await logIn(api, username, password);
+  return (response.body as { token: string }).token;
+}
+
 export function getMe(api: TestApi, token: string) {
-  return request(api.app)
-    .get('/auth/me')
-    .set('Authorization', `Bearer ${token}`);
+  return authorize(request(api.app).get('/auth/me'), token);
 }
 
 export function logOut(api: TestApi, token: string) {
-  return request(api.app)
-    .post('/auth/logout')
-    .set('Authorization', `Bearer ${token}`);
+  return authorize(request(api.app).post('/auth/logout'), token);
 }
 
 export function changePassword(api: TestApi, token: string, body: object) {
-  return request(api.app)
-    .put('/auth/password')
-    .set('Authorization', `Bearer ${token}`)
-    .send(body);
+  return authorize(request(api.app).put('/auth/password'), token).send(body);
+}
+
+export function registerWorker(api: TestApi, token: string, body: object) {
+  return authorize(request(api.app).post('/workers'), token).send(body);
+}
+
+export function listWorkers(api: TestApi, token: string) {
+  return authorize(request(api.app).get('/workers'), token);
+}
+
+export function authorize(pending: request.Test, token: string): request.Test {
+  return pending.set('Authorization', `Bearer ${token}`);
 }
