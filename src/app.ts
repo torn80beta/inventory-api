@@ -4,6 +4,7 @@ import { authRouter, publicAuthRouter } from './auth/router.js';
 import type { Database } from './db/database.js';
 import { handleError, handleUnknownPath } from './errors.js';
 import { healthRouter } from './health/router.js';
+import { movementsRouter } from './movements/router.js';
 import { productsRouter } from './products/router.js';
 import { workersRouter } from './workers/router.js';
 
@@ -23,6 +24,7 @@ export function createApp({ db, jwtSecret }: AppOptions): Express {
   app.use(authRouter(db));
   app.use(workersRouter(db));
   app.use(productsRouter(db));
+  app.use(movementsRouter(db));
 
   app.use(handleUnknownPath);
   app.use(handleError);

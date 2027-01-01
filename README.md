@@ -2,7 +2,7 @@
 
 Inventory tracking API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-Workers can log in, log out and change their own password. Administrators register and list Workers, replace their Roles, reset their passwords, and deactivate or reactivate them; the first Administrator is created with a command. Storekeepers create Products, and every Worker can view them. Movements of stock cannot be recorded yet, so the Stock of every Product is zero.
+Workers can log in, log out and change their own password. Administrators register and list Workers, replace their Roles, reset their passwords, and deactivate or reactivate them; the first Administrator is created with a command. Storekeepers create Products and record Receipts of goods. Every Worker can view the Products with their Stock and the history of their Movements. Issues and Reversals cannot be recorded yet.
 
 ## Getting started
 
@@ -78,6 +78,8 @@ If the only Administrator forgets their password, nobody can reset it through th
 | `POST /products`               | Storekeeper   | Takes `name`, `sku` and `unit`; creates a Product and returns it                                           |
 | `GET /products`                | Authenticated | Returns all Products with their Stock, in order of creation                                                |
 | `GET /products/:id`            | Authenticated | Returns one Product with its Stock                                                                         |
+| `POST /products/:id/receipts`  | Storekeeper   | Takes `quantity` and optional `deliveryNote` and `comment`; records a Receipt and returns the Movement     |
+| `GET /products/:id/movements`  | Authenticated | Returns a page of the Product's history; takes optional `limit` and `before` in the query                  |
 
 Send the token as `Authorization: Bearer <token>`. It is valid for 24 hours after login, unless its session ends earlier. Without a valid token, every path that is not public returns `401`, including unknown ones.
 
@@ -100,7 +102,7 @@ Every Worker has at least one Role and can have several. `roles` is a list of th
 | Role            | Allows                                        |
 | --------------- | --------------------------------------------- |
 | `administrator` | Registering Workers and managing their access |
-| `storekeeper`   | Creating Products                             |
+| `storekeeper`   | Creating Products and recording Receipts      |
 
 Each Role grants only its own permissions, so an Administrator who also handles stock needs both. An endpoint whose access is a Role returns `403` to Workers without it.
 
@@ -111,8 +113,22 @@ A Product is returned with `id`, `name`, `sku`, `unit`, `active` and `stock`.
 - `name` must not be empty. Spaces around it are removed, and several Products can have the same name.
 - `sku` is 1 to 64 Latin letters, digits, dots, hyphens, underscores or slashes. It keeps the letter case it was entered in, but two SKUs cannot differ only by case: a taken one returns `409`.
 - `unit` is one of `piece`, `kg`, `g`, `l`, `ml`, `m` and `pack`.
+- `stock` is the result of all Movements of the Product.
 
 An unknown Product ID returns `404`.
+
+### Movements
+
+A Movement is a recorded change in the Stock of one Product. Movements are never changed or deleted. So far, the only kind is a Receipt, which brings goods into the shop.
+
+A Movement is returned with `id`, `productId`, `kind` (`receipt`), `quantity`, `recordedAt`, `recordedBy` (`id` and `displayName` of the Worker), `stockAfter`, `deliveryNote`, `comment` and `reversedBy`. Absent values are `null`, and `reversedBy` is always `null` for now.
+
+- `quantity` is a number greater than zero and at most 1,000,000. `piece` and `pack` take whole numbers only; other Units take up to 3 decimal places. Anything else returns `400` and is not rounded.
+- `deliveryNote` is up to 64 characters and `comment` is up to 500. Spaces around them are removed, and an empty value counts as absent.
+- The server sets the time of recording, and the author is the Worker making the request.
+- `stockAfter` is the Stock of the Product right after the Movement.
+
+The history is returned as `movements`, from newest to oldest, and `nextBefore`. A page has up to `limit` Movements: 1 to 200, 50 by default. To get the next page, send `nextBefore` as `before`; it is `null` on the last page. Movements recorded in the meantime do not cause repeated or skipped entries.
 
 ## Configuration
 

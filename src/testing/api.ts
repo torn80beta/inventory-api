@@ -129,6 +129,31 @@ export function getProduct(api: TestApi, token: string, id: number | string) {
   return authorize(request(api.app).get(`/products/${id}`), token);
 }
 
+export function recordReceipt(
+  api: TestApi,
+  token: string,
+  productId: number | string,
+  body: object,
+) {
+  return authorize(
+    request(api.app).post(`/products/${productId}/receipts`),
+    token,
+  ).send(body);
+}
+
+/** Gets one page of the history; `query` holds `limit` and `before`. */
+export function getMovements(
+  api: TestApi,
+  token: string,
+  productId: number | string,
+  query: object = {},
+) {
+  return authorize(
+    request(api.app).get(`/products/${productId}/movements`),
+    token,
+  ).query(query);
+}
+
 export function authorize(pending: request.Test, token: string): request.Test {
   return pending.set('Authorization', `Bearer ${token}`);
 }

@@ -2,9 +2,13 @@ import express, { Router } from 'express';
 import { requireRole } from '../auth/require-role.js';
 import type { Database } from '../db/database.js';
 import { parseInput } from '../errors.js';
-import { parsePathId } from '../path-id.js';
 import { createProduct, newProductSchema } from './create-product.js';
-import { findProduct, listProducts, productNotFound } from './product.js';
+import {
+  findProduct,
+  listProducts,
+  parseProductId,
+  productNotFound,
+} from './product.js';
 
 export function productsRouter(db: Database): Router {
   const router = Router();
@@ -30,8 +34,4 @@ export function productsRouter(db: Database): Router {
   });
 
   return router;
-}
-
-function parseProductId(id: string | string[]): number {
-  return parsePathId(id, productNotFound);
 }

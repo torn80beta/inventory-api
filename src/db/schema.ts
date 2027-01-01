@@ -1,11 +1,13 @@
 import { sql } from 'drizzle-orm';
 import {
+  index,
   integer,
   primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
+import { MOVEMENT_KINDS } from '../movements/kind.js';
 import { UNITS } from '../products/unit.js';
 import { ROLES } from '../workers/role.js';
 
@@ -52,4 +54,26 @@ export const products = sqliteTable(
     active: integer({ mode: 'boolean' }).notNull().default(true),
   },
   (table) => [uniqueIndex('product_sku_unique').on(sql`lower(${table.sku})`)],
+);
+
+/** Rows are only ever added, never changed or deleted; see ADR-0003. */
+export const movements = sqliteTable(
+  'movement',
+  {
+    // Also the order of recording.
+    id: integer().primaryKey({ autoIncrement: true }),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id),
+    kind: text({ enum: MOVEMENT_KINDS }).notNull(),
+    /** In whole thousandths of the Product's Unit, so that sums are exact. */
+    quantity: integer().notNull(),
+    recordedAt: integer('recorded_at', { mode: 'timestamp_ms' }).notNull(),
+    recordedBy: integer('recorded_by')
+      .notNull()
+      .references(() => workers.id),
+    deliveryNote: text('delivery_note'),
+    comment: text(),
+  },
+  (table) => [index('movement_product_id').on(table.productId, table.id)],
 );
