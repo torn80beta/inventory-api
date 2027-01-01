@@ -12,6 +12,9 @@ const migrationsFolder = fileURLToPath(
 
 export type Database = ReturnType<typeof openDatabase>;
 
+/** What the callback of `Database.transaction` gets. */
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+
 /** Opens the database, creating the file if needed, and applies migrations. */
 export function openDatabase(path: string) {
   mkdirSync(dirname(path), { recursive: true });

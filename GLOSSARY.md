@@ -8,6 +8,10 @@ Tracks the stock of one small shop and the people who work with it.
 A person who works with the shop's stock and is known to the system. Each Worker is exactly one person; Workers are never shared.
 _Avoid_: User, employee, account
 
+**Deactivated Worker**:
+A Worker who no longer has access to the system but is still known to it, so the Movements they recorded stay under their name. They can be activated again.
+_Avoid_: Deleted, blocked, disabled, former Worker
+
 **Role**:
 The kind of work a Worker is trusted to do, such as Administrator or Storekeeper. Every Worker holds at least one Role and can hold several.
 _Avoid_: Group, position
@@ -21,8 +25,12 @@ The Role of a Worker who handles the stock itself.
 _Avoid_: Warehouse worker, stockman, clerk
 
 **Product**:
-A kind of goods the shop keeps, not an individual physical item.
+A kind of goods the shop keeps or used to keep, not an individual physical item.
 _Avoid_: Item, good, article
+
+**Deactivated Product**:
+A Product the shop no longer keeps. It has no Stock and gets no new Movements, but keeps its SKU and its past Movements. It can be activated again.
+_Avoid_: Deleted, archived, discontinued, inactive Product
 
 **SKU**:
 The code that identifies a Product, taken from the delivery note that accompanies the goods. No two Products share one.

@@ -129,6 +129,31 @@ export function getProduct(api: TestApi, token: string, id: number | string) {
   return authorize(request(api.app).get(`/products/${id}`), token);
 }
 
+export function changeProductDetails(
+  api: TestApi,
+  token: string,
+  id: number | string,
+  body: object,
+) {
+  return authorize(request(api.app).put(`/products/${id}`), token).send(body);
+}
+
+export function deactivateProduct(
+  api: TestApi,
+  token: string,
+  id: number | string,
+) {
+  return authorize(request(api.app).post(`/products/${id}/deactivate`), token);
+}
+
+export function activateProduct(
+  api: TestApi,
+  token: string,
+  id: number | string,
+) {
+  return authorize(request(api.app).post(`/products/${id}/activate`), token);
+}
+
 export function recordReceipt(
   api: TestApi,
   token: string,

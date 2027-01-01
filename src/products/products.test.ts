@@ -182,6 +182,9 @@ test.each([
   ['get', '/products'],
   ['post', '/products'],
   ['get', '/products/1'],
+  ['put', '/products/1'],
+  ['post', '/products/1/deactivate'],
+  ['post', '/products/1/activate'],
 ] as const)('%s %s requires a valid token', async (method, path) => {
   const response = await request(api.app)[method](path);
 

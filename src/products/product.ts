@@ -1,4 +1,4 @@
-import { eq, sql, type SQL } from 'drizzle-orm';
+import { and, eq, ne, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import { movements, products } from '../db/schema.js';
 import { ApiError } from '../errors.js';
@@ -60,7 +60,25 @@ function selectProducts(
   );
 }
 
-/** Matches an SKU regardless of letter case, using its unique index. */
-export function hasSku(sku: string): SQL {
-  return sql`lower(${products.sku}) = lower(${sku})`;
+/**
+ * Throws a `sku_taken` error if a Product has the SKU in any letter case. The
+ * Product that is being changed does not count.
+ */
+export function checkSkuIsFree(
+  db: Pick<Database, 'select'>,
+  sku: string,
+  exceptId?: number,
+): void {
+  const taken = db
+    .select({ id: products.id })
+    .from(products)
+    .where(
+      and(
+        // Written like this to use the unique index.
+        sql`lower(${products.sku}) = lower(${sku})`,
+        exceptId === undefined ? undefined : ne(products.id, exceptId),
+      ),
+    )
+    .get();
+  if (taken) throw new ApiError(409, 'sku_taken', 'The SKU is taken');
 }

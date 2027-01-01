@@ -1,13 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 import { hashPassword } from '../auth/password.js';
 import { endAllSessions } from '../auth/session.js';
-import type { Database } from '../db/database.js';
+import type { Database, Transaction } from '../db/database.js';
 import { workerRoles, workers } from '../db/schema.js';
 import { ApiError } from '../errors.js';
 import type { Role } from './role.js';
 import { findWorker, workerNotFound, type Worker } from './worker.js';
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export function replaceRoles(db: Database, id: number, roles: Role[]): Worker {
   return changeAccess(db, id, (tx) => {

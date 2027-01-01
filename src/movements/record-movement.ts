@@ -23,6 +23,13 @@ export function recordMovement(
       const product = findProduct(tx, productId);
       if (!product) throw productNotFound();
       checkQuantity(quantity, product.unit);
+      if (!product.active) {
+        throw new ApiError(
+          409,
+          'product_deactivated',
+          'The Product is deactivated',
+        );
+      }
       if (details.kind === 'issue' && quantity > product.stock) {
         throw new ApiError(
           409,
