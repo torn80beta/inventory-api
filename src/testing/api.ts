@@ -178,6 +178,14 @@ export function recordIssue(
   ).send(body);
 }
 
+export function reverseMovement(
+  api: TestApi,
+  token: string,
+  id: number | string,
+) {
+  return authorize(request(api.app).post(`/movements/${id}/reverse`), token);
+}
+
 /** Gets one page of the history; `query` holds `limit` and `before`. */
 export function getMovements(
   api: TestApi,

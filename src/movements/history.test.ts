@@ -175,6 +175,7 @@ test('a Worker without the Storekeeper Role sees Movements of a deactivated Work
 test.each([
   ['post', '/products/1/receipts'],
   ['post', '/products/1/issues'],
+  ['post', '/movements/1/reverse'],
   ['get', '/products/1/movements'],
 ] as const)('%s %s requires a valid token', async (method, path) => {
   const response = await request(api.app)[method](path);

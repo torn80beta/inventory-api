@@ -7,6 +7,7 @@ import { parseProductId } from '../products/product.js';
 import { getHistory, historyQuerySchema } from './history.js';
 import { newIssueSchema, recordIssue } from './record-issue.js';
 import { newReceiptSchema, recordReceipt } from './record-receipt.js';
+import { parseMovementId, reverseMovement } from './reverse-movement.js';
 
 export function movementsRouter(db: Database): Router {
   const router = Router();
@@ -32,6 +33,17 @@ export function movementsRouter(db: Database): Router {
       const productId = parseProductId(req.params.id);
       const { id: workerId } = currentWorker(res);
       res.status(201).json(recordIssue(db, productId, workerId, newIssue));
+    },
+  );
+
+  router.post(
+    '/movements/:id/reverse',
+    requireRole('storekeeper'),
+    (req, res) => {
+      const { id: workerId } = currentWorker(res);
+      res
+        .status(201)
+        .json(reverseMovement(db, parseMovementId(req.params.id), workerId));
     },
   );
 

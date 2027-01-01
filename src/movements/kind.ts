@@ -1,1 +1,1 @@
-export const MOVEMENT_KINDS = ['receipt', 'issue'] as const;
+export const MOVEMENT_KINDS = ['receipt', 'issue', 'reversal'] as const;

@@ -4,7 +4,7 @@ import type { Movement } from './movement.js';
 import { optionalText } from './optional-text.js';
 import { quantitySchema } from './quantity.js';
 import { REASONS } from './reason.js';
-import { recordMovement } from './record-movement.js';
+import { recordReceiptOrIssue } from './record-movement.js';
 
 export const newIssueSchema = z
   .object({
@@ -25,7 +25,7 @@ export function recordIssue(
   workerId: number,
   newIssue: NewIssue,
 ): Movement {
-  return recordMovement(db, productId, workerId, {
+  return recordReceiptOrIssue(db, productId, workerId, {
     kind: 'issue',
     ...newIssue,
   });

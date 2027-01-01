@@ -11,6 +11,7 @@ import {
   recordIssue,
   recordReceipt,
   registerWorker,
+  reverseMovement,
   useTestApi,
 } from '../testing/api.js';
 import { createAdministrator } from '../workers/create-administrator.js';
@@ -131,6 +132,23 @@ test('the Unit is locked once the Product has Movements, even without Stock', as
   });
   expect(changed.status).toBe(200);
   expect(changed.body).toMatchObject({ name: 'Ground coffee', sku: 'Cof-2' });
+});
+
+test('the Unit stays locked after the only Movement is reversed', async () => {
+  const receipt = await recordReceipt(api, tarasToken, coffeeId, {
+    quantity: 2,
+  });
+  const { id } = receipt.body as { id: number };
+  expect((await reverseMovement(api, tarasToken, id)).status).toBe(201);
+
+  const response = await changeProductDetails(api, tarasToken, coffeeId, {
+    ...coffee,
+    unit: 'g',
+  });
+
+  expect(response.status).toBe(409);
+  expect(response.body).toMatchObject({ error: { code: 'unit_locked' } });
+  expect(await readProduct(coffeeId)).toMatchObject({ unit: 'kg', stock: 0 });
 });
 
 test('a deactivated Product stays in the list until and after it is activated again', async () => {

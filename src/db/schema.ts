@@ -6,6 +6,7 @@ import {
   sqliteTable,
   text,
   uniqueIndex,
+  type AnySQLiteColumn,
 } from 'drizzle-orm/sqlite-core';
 import { MOVEMENT_KINDS } from '../movements/kind.js';
 import { REASONS } from '../movements/reason.js';
@@ -77,7 +78,15 @@ export const movements = sqliteTable(
     deliveryNote: text('delivery_note'),
     /** Every Issue has one, and no other Movement does. */
     reason: text({ enum: REASONS }),
+    /** Only Receipts and Issues can have one. */
     comment: text(),
+    /** The Receipt or Issue that a Reversal cancels. Only Reversals have one. */
+    reverses: integer().references((): AnySQLiteColumn => movements.id),
   },
-  (table) => [index('movement_product_id').on(table.productId, table.id)],
+  (table) => [
+    index('movement_product_id').on(table.productId, table.id),
+    // At most one Reversal for each Movement; other Movements have `null`, which
+    // is never a duplicate.
+    uniqueIndex('movement_reverses_unique').on(table.reverses),
+  ],
 );
