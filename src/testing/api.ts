@@ -117,6 +117,18 @@ export function activateWorker(
   return authorize(request(api.app).post(`/workers/${id}/activate`), token);
 }
 
+export function createProduct(api: TestApi, token: string, body: object) {
+  return authorize(request(api.app).post('/products'), token).send(body);
+}
+
+export function listProducts(api: TestApi, token: string) {
+  return authorize(request(api.app).get('/products'), token);
+}
+
+export function getProduct(api: TestApi, token: string, id: number | string) {
+  return authorize(request(api.app).get(`/products/${id}`), token);
+}
+
 export function authorize(pending: request.Test, token: string): request.Test {
   return pending.set('Authorization', `Bearer ${token}`);
 }

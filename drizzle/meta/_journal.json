@@ -8,6 +8,13 @@
       "when": 1798682168317,
       "tag": "0000_worker_authentication",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798763357291,
+      "tag": "0001_products",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import { passwordSchema } from '../auth/password.js';
 import { requireRole } from '../auth/require-role.js';
 import type { Database } from '../db/database.js';
 import { parseInput } from '../errors.js';
+import { parsePathId } from '../path-id.js';
 import {
   activateWorker,
   deactivateWorker,
@@ -80,10 +81,6 @@ export function workersRouter(db: Database): Router {
   return router;
 }
 
-/** Anything that is not a whole number cannot be the ID of a Worker. */
 function parseWorkerId(id: string | string[]): number {
-  // `Number` alone would also accept other notations, such as `0x1`. Express
-  // types parameters as possible lists, but only wildcards produce those.
-  if (typeof id !== 'string' || !/^[0-9]+$/.test(id)) throw workerNotFound();
-  return Number(id);
+  return parsePathId(id, workerNotFound);
 }

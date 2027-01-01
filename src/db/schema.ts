@@ -6,6 +6,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
+import { UNITS } from '../products/unit.js';
 import { ROLES } from '../workers/role.js';
 
 export const workers = sqliteTable(
@@ -40,3 +41,15 @@ export const sessions = sqliteTable('session', {
     .references(() => workers.id),
   expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
 });
+
+export const products = sqliteTable(
+  'product',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    name: text().notNull(),
+    sku: text().notNull(),
+    unit: text({ enum: UNITS }).notNull(),
+    active: integer({ mode: 'boolean' }).notNull().default(true),
+  },
+  (table) => [uniqueIndex('product_sku_unique').on(sql`lower(${table.sku})`)],
+);
