@@ -1,0 +1,1 @@
+ALTER TABLE `movement` ADD `reason` text;

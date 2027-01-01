@@ -8,6 +8,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 import { MOVEMENT_KINDS } from '../movements/kind.js';
+import { REASONS } from '../movements/reason.js';
 import { UNITS } from '../products/unit.js';
 import { ROLES } from '../workers/role.js';
 
@@ -72,7 +73,10 @@ export const movements = sqliteTable(
     recordedBy: integer('recorded_by')
       .notNull()
       .references(() => workers.id),
+    /** Only Receipts can have one. */
     deliveryNote: text('delivery_note'),
+    /** Every Issue has one, and no other Movement does. */
+    reason: text({ enum: REASONS }),
     comment: text(),
   },
   (table) => [index('movement_product_id').on(table.productId, table.id)],

@@ -4,7 +4,13 @@ import { fromThousandths } from './quantity.js';
 
 // The only place that knows how Movements add up to Stock. A Product without
 // Movements has an empty row in a left join, which counts as zero.
-const sumOfChanges = sql`sum(coalesce(${movements.quantity}, 0))`;
+const sumOfChanges = sql`sum(
+  case ${movements.kind}
+    when 'receipt' then ${movements.quantity}
+    when 'issue' then -${movements.quantity}
+    else 0
+  end
+)`;
 
 /** The Stock that results from all Movements in a group of rows. */
 export const stock = sumOfChanges.mapWith(fromThousandths);

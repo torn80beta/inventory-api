@@ -1,3 +1,1 @@
-export const MOVEMENT_KINDS = ['receipt'] as const;
-
-export type MovementKind = (typeof MOVEMENT_KINDS)[number];
+export const MOVEMENT_KINDS = ['receipt', 'issue'] as const;

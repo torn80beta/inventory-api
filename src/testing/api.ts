@@ -141,6 +141,18 @@ export function recordReceipt(
   ).send(body);
 }
 
+export function recordIssue(
+  api: TestApi,
+  token: string,
+  productId: number | string,
+  body: object,
+) {
+  return authorize(
+    request(api.app).post(`/products/${productId}/issues`),
+    token,
+  ).send(body);
+}
+
 /** Gets one page of the history; `query` holds `limit` and `before`. */
 export function getMovements(
   api: TestApi,

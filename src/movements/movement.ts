@@ -1,24 +1,34 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import { movements, workers } from '../db/schema.js';
-import type { MovementKind } from './kind.js';
 import { fromThousandths } from './quantity.js';
+import type { Reason } from './reason.js';
 import { stockAfter } from './stock.js';
 
 /** A Movement as shown in responses. */
-export interface Movement {
+export type Movement = Receipt | Issue;
+
+interface MovementBase {
   id: number;
   productId: number;
-  kind: MovementKind;
   quantity: number;
   recordedAt: Date;
   recordedBy: { id: number; displayName: string };
   /** The Stock of the Product right after this Movement. */
   stockAfter: number;
-  deliveryNote: string | null;
   comment: string | null;
   /** The ID of the Reversal that cancels this Movement. */
   reversedBy: number | null;
+}
+
+interface Receipt extends MovementBase {
+  kind: 'receipt';
+  deliveryNote: string | null;
+}
+
+interface Issue extends MovementBase {
+  kind: 'issue';
+  reason: Reason;
 }
 
 /**
@@ -43,6 +53,7 @@ export function latestMovements(
       // and the limit applies only after the sums are calculated.
       stockAfter,
       deliveryNote: movements.deliveryNote,
+      reason: movements.reason,
       comment: movements.comment,
     })
     .from(movements)
@@ -56,10 +67,16 @@ export function latestMovements(
     .orderBy(desc(movements.id))
     .limit(limit)
     .all()
-    .map((movement) => ({
-      ...movement,
-      quantity: fromThousandths(movement.quantity),
-      // Reversals cannot be recorded yet.
-      reversedBy: null,
-    }));
+    .map(({ kind, deliveryNote, reason, ...row }) => {
+      const common = {
+        ...row,
+        quantity: fromThousandths(row.quantity),
+        // Reversals cannot be recorded yet.
+        reversedBy: null,
+      };
+      return kind === 'receipt'
+        ? { ...common, kind, deliveryNote }
+        : // Every Issue is recorded with a Reason.
+          { ...common, kind, reason: reason! };
+    });
 }

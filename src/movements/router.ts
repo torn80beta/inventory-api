@@ -5,6 +5,7 @@ import type { Database } from '../db/database.js';
 import { parseInput } from '../errors.js';
 import { parseProductId } from '../products/product.js';
 import { getHistory, historyQuerySchema } from './history.js';
+import { newIssueSchema, recordIssue } from './record-issue.js';
 import { newReceiptSchema, recordReceipt } from './record-receipt.js';
 
 export function movementsRouter(db: Database): Router {
@@ -19,6 +20,18 @@ export function movementsRouter(db: Database): Router {
       const productId = parseProductId(req.params.id);
       const { id: workerId } = currentWorker(res);
       res.status(201).json(recordReceipt(db, productId, workerId, newReceipt));
+    },
+  );
+
+  router.post(
+    '/products/:id/issues',
+    requireRole('storekeeper'),
+    express.json(),
+    (req, res) => {
+      const newIssue = parseInput(newIssueSchema, req.body);
+      const productId = parseProductId(req.params.id);
+      const { id: workerId } = currentWorker(res);
+      res.status(201).json(recordIssue(db, productId, workerId, newIssue));
     },
   );
 

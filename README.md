@@ -2,7 +2,7 @@
 
 Inventory tracking API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-Workers can log in, log out and change their own password. Administrators register and list Workers, replace their Roles, reset their passwords, and deactivate or reactivate them; the first Administrator is created with a command. Storekeepers create Products and record Receipts of goods. Every Worker can view the Products with their Stock and the history of their Movements. Issues and Reversals cannot be recorded yet.
+Workers can log in, log out and change their own password. Administrators register and list Workers, replace their Roles, reset their passwords, and deactivate or reactivate them; the first Administrator is created with a command. Storekeepers create Products and record Receipts and Issues of goods. Every Worker can view the Products with their Stock and the history of their Movements. Reversals cannot be recorded yet.
 
 ## Getting started
 
@@ -79,6 +79,7 @@ If the only Administrator forgets their password, nobody can reset it through th
 | `GET /products`                | Authenticated | Returns all Products with their Stock, in order of creation                                                |
 | `GET /products/:id`            | Authenticated | Returns one Product with its Stock                                                                         |
 | `POST /products/:id/receipts`  | Storekeeper   | Takes `quantity` and optional `deliveryNote` and `comment`; records a Receipt and returns the Movement     |
+| `POST /products/:id/issues`    | Storekeeper   | Takes `quantity`, `reason` and optional `comment`; records an Issue and returns the Movement               |
 | `GET /products/:id/movements`  | Authenticated | Returns a page of the Product's history; takes optional `limit` and `before` in the query                  |
 
 Send the token as `Authorization: Bearer <token>`. It is valid for 24 hours after login, unless its session ends earlier. Without a valid token, every path that is not public returns `401`, including unknown ones.
@@ -99,10 +100,10 @@ Passwords and tokens are sent as plain text, so use HTTPS on any network you do 
 
 Every Worker has at least one Role and can have several. `roles` is a list of these values:
 
-| Role            | Allows                                        |
-| --------------- | --------------------------------------------- |
-| `administrator` | Registering Workers and managing their access |
-| `storekeeper`   | Creating Products and recording Receipts      |
+| Role            | Allows                                           |
+| --------------- | ------------------------------------------------ |
+| `administrator` | Registering Workers and managing their access    |
+| `storekeeper`   | Creating Products, recording Receipts and Issues |
 
 Each Role grants only its own permissions, so an Administrator who also handles stock needs both. An endpoint whose access is a Role returns `403` to Workers without it.
 
@@ -119,12 +120,14 @@ An unknown Product ID returns `404`.
 
 ### Movements
 
-A Movement is a recorded change in the Stock of one Product. Movements are never changed or deleted. So far, the only kind is a Receipt, which brings goods into the shop.
+A Movement is a recorded change in the Stock of one Product. Movements are never changed or deleted. So far, there are two kinds: a Receipt brings goods into the shop, and an Issue takes them out.
 
-A Movement is returned with `id`, `productId`, `kind` (`receipt`), `quantity`, `recordedAt`, `recordedBy` (`id` and `displayName` of the Worker), `stockAfter`, `deliveryNote`, `comment` and `reversedBy`. Absent values are `null`, and `reversedBy` is always `null` for now.
+A Movement is returned with `id`, `productId`, `kind` (`receipt` or `issue`), `quantity`, `recordedAt`, `recordedBy` (`id` and `displayName` of the Worker), `stockAfter`, `comment` and `reversedBy`. A Receipt also has `deliveryNote`, and an Issue has `reason`. Absent values are `null`, and `reversedBy` is always `null` for now.
 
 - `quantity` is a number greater than zero and at most 1,000,000. `piece` and `pack` take whole numbers only; other Units take up to 3 decimal places. Anything else returns `400` and is not rounded.
 - `deliveryNote` is up to 64 characters and `comment` is up to 500. Spaces around them are removed, and an empty value counts as absent.
+- `reason` is required for an Issue and is one of `sale`, `damage`, `loss` and `other`. An Issue can have a `comment` only with the Reason `other`; with any other Reason it returns `400`.
+- Stock never becomes negative. An Issue can take all of the Stock, but a larger one returns `409` and changes nothing, also when several are sent at once.
 - The server sets the time of recording, and the author is the Worker making the request.
 - `stockAfter` is the Stock of the Product right after the Movement.
 
